@@ -1,0 +1,99 @@
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="lockScreen" role="dialog" aria-modal="true" aria-labelledby="lkTitle">
+  <div class="lk-card" id="lkCard">
+    <div class="lk-logo" id="lkLogo"></div>
+    <h1 id="lkTitle">Vidya Tuition Centre</h1>
+    <p class="lk-sub">This website is private. Enter the password to continue.</p>
+    <div class="lk-field">
+      <input type="password" id="lkPass" placeholder="Enter password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Password">
+      <button type="button" class="lk-eye" id="lkEye" aria-label="Show password">&#128065;</button>
+    </div>
+    <div class="lk-row"><label><input type="checkbox" id="lkRemember" checked> Keep me unlocked for 7 days</label></div>
+    <button type="button" class="lk-btn" id="lkBtn">Unlock website</button>
+    <p class="lk-msg" id="lkMsg" role="alert" aria-live="polite"></p>
+    <p class="lk-help">Forgot the password? <a href="https://wa.me/918812825139" target="_blank" rel="noopener">Ask the centre on WhatsApp</a></p>
+  </div>
+</div>
+
+
+
+<nav class="nav" id="navbar">
+  <div class="brand">
+    <button class="menu-btn" id="menuBtn">☰</button>
+    <div class="brand-mark"><svg role="img" aria-label="Vidya Tuition Centre logo" xmlns="http://www.w3.org/2000/svg" viewBox="230 70 540 480"><title>Vidya Tuition Centre icon</title>
+<g id="rays"><polygon points="310.3,360.6 310.3,339.4 232.0,350.0" fill="#E7A23C"/><polygon points="311.6,325.5 314.6,308.6 267.6,309.0" fill="#F3C169"/><polygon points="318.1,295.1 325.4,275.2 248.2,258.3" fill="#E7A23C"/><polygon points="331.3,262.6 339.9,247.6 295.6,232.0" fill="#F3C169"/><polygon points="347.9,236.2 361.5,219.9 294.7,177.7" fill="#E7A23C"/><polygon points="371.4,210.1 384.6,199.1 348.3,169.2" fill="#F3C169"/><polygon points="396.0,191.0 414.3,180.4 366.0,117.9" fill="#E7A23C"/><polygon points="427.0,174.6 443.2,168.7 419.3,128.2" fill="#F3C169"/><polygon points="456.6,165.0 477.5,161.3 453.5,86.1" fill="#E7A23C"/><polygon points="491.4,160.2 508.6,160.2 500.0,114.0" fill="#F3C169"/><polygon points="522.5,161.3 543.4,165.0 546.5,86.1" fill="#E7A23C"/><polygon points="556.8,168.7 573.0,174.6 580.7,128.2" fill="#F3C169"/><polygon points="585.7,180.4 604.0,191.0 634.0,117.9" fill="#E7A23C"/><polygon points="615.4,199.1 628.6,210.1 651.7,169.2" fill="#F3C169"/><polygon points="638.5,219.9 652.1,236.2 705.3,177.7" fill="#E7A23C"/><polygon points="660.1,247.6 668.7,262.6 704.4,232.0" fill="#F3C169"/><polygon points="674.6,275.2 681.9,295.1 751.8,258.3" fill="#E7A23C"/><polygon points="685.4,308.6 688.4,325.5 732.4,309.0" fill="#F3C169"/><polygon points="689.7,339.4 689.7,360.6 768.0,350.0" fill="#E7A23C"/></g>
+<g id="laurel"><path d="M408.0,523.1 A196,196 0 0 1 307.0,384.0" fill="none" stroke="#4FA179" stroke-width="3"/><path d="M592.0,523.1 A196,196 0 0 0 693.0,384.0" fill="none" stroke="#4FA179" stroke-width="3"/><ellipse cx="408.0" cy="523.1" rx="21" ry="8.5" fill="#4FA179" transform="rotate(233.0 408.0 523.1)"/><ellipse cx="592.0" cy="523.1" rx="21" ry="8.5" fill="#4FA179" transform="rotate(177.0 592.0 523.1)"/><ellipse cx="371.4" cy="497.9" rx="21" ry="8.5" fill="#4FA179" transform="rotate(196.0 371.4 497.9)"/><ellipse cx="628.6" cy="497.9" rx="21" ry="8.5" fill="#4FA179" transform="rotate(114.0 628.6 497.9)"/><ellipse cx="341.4" cy="465.2" rx="21" ry="8.5" fill="#4FA179" transform="rotate(259.0 341.4 465.2)"/><ellipse cx="658.6" cy="465.2" rx="21" ry="8.5" fill="#4FA179" transform="rotate(151.0 658.6 465.2)"/><ellipse cx="319.6" cy="426.6" rx="21" ry="8.5" fill="#4FA179" transform="rotate(222.0 319.6 426.6)"/><ellipse cx="680.4" cy="426.6" rx="21" ry="8.5" fill="#4FA179" transform="rotate(88.0 680.4 426.6)"/><ellipse cx="307.0" cy="384.0" rx="21" ry="8.5" fill="#4FA179" transform="rotate(285.0 307.0 384.0)"/><ellipse cx="693.0" cy="384.0" rx="21" ry="8.5" fill="#4FA179" transform="rotate(125.0 693.0 384.0)"/></g>
+<circle cx="500" cy="350" r="172" fill="#1B3A63"/>
+<circle cx="500" cy="350" r="160" fill="none" stroke="#E7A23C" stroke-width="3"/>
+<!-- book -->
+<g fill="#E7A23C" stroke="#E7A23C" stroke-width="9" stroke-linejoin="round" transform="translate(0,9)"><path d="M500,392 C455,370 395,366 358,378 L358,462 C395,452 455,455 500,478 Z"/><path d="M500,392 C545,370 605,366 642,378 L642,462 C605,452 545,455 500,478 Z"/></g>
+<path d="M500,392 C455,370 395,366 358,378 L358,462 C395,452 455,455 500,478 Z" fill="#EEF2F6"/><path d="M500,392 C545,370 605,366 642,378 L642,462 C605,452 545,455 500,478 Z" fill="#DCE4EC"/>
+<path d="M376,398 C410,391 450,394 482,408" fill="none" stroke="#C3CEDA" stroke-width="3" stroke-linecap="round"/><path d="M624,398 C590,391 550,394 518,408" fill="none" stroke="#C3CEDA" stroke-width="3" stroke-linecap="round"/><path d="M376,412 C410,405 450,408 482,422" fill="none" stroke="#C3CEDA" stroke-width="3" stroke-linecap="round"/><path d="M624,412 C590,405 550,408 518,422" fill="none" stroke="#C3CEDA" stroke-width="3" stroke-linecap="round"/><path d="M376,426 C410,419 450,422 482,436" fill="none" stroke="#C3CEDA" stroke-width="3" stroke-linecap="round"/><path d="M624,426 C590,419 550,422 518,436" fill="none" stroke="#C3CEDA" stroke-width="3" stroke-linecap="round"/>
+<path d="M500,392 L500,478" stroke="#B4C0CE" stroke-width="3"/>
+<!-- diya -->
+<defs><radialGradient id="gl"><stop offset="0" stop-color="#E7A23C" stop-opacity=".55"/><stop offset="1" stop-color="#E7A23C" stop-opacity="0"/></radialGradient></defs><circle cx="500" cy="336" r="58" fill="url(#gl)"/>
+<path d="M458,370 Q500,414 542,370 Z" fill="#E7A23C"/>
+<path d="M470,380 Q500,408 530,380 Q500,392 470,380 Z" fill="#C98622"/>
+<ellipse cx="500" cy="370" rx="42" ry="7" fill="#F3C169"/>
+<path d="M500,292 C476,326 478,352 500,364 C522,352 524,326 500,292 Z" fill="#FFD58A"/>
+<path d="M500,324 C490,340 491,352 500,358 C509,352 510,340 500,324 Z" fill="#FFFFFF"/>
+<!-- cap -->
+<path d="M388,284 v24 q22 15 44 0 v-24 Z" fill="#F3C169"/>
+<polygon points="352,272 410,246 468,272 410,298" fill="#EEF2F6"/>
+<path d="M452,277 v34" stroke="#E7A23C" stroke-width="3.5" stroke-linecap="round"/><circle cx="452" cy="314" r="5" fill="#E7A23C"/>
+<!-- globe -->
+<g transform="translate(590,278)"><circle r="31" fill="#4FA179"/>
+<ellipse rx="13" ry="31" fill="none" stroke="#EEF2F6" stroke-width="2.4" opacity=".9"/>
+<path d="M-31,0 H31 M-27,-15 H27 M-27,15 H27" stroke="#EEF2F6" stroke-width="2.4" opacity=".9"/>
+<circle r="31" fill="none" stroke="#EEF2F6" stroke-width="3"/></g>
+</svg></div>
+    <div class="brand-name">Vidya Tuition Centre</div>
+  </div>
+  <div class="nav-links" id="navLinks">
+    <button class="nav-link" data-page="home">Home</button>
+    <button class="nav-link" data-page="courses">Courses</button>
+    <button class="nav-link" data-page="admission">Admission</button>
+    <button class="nav-link" data-page="registration">Registration</button>
+    <button class="nav-link" data-page="policy">Policy</button>
+    <button class="nav-link" data-page="submissions">Submissions</button>
+    <button class="nav-lock" id="navLock" type="button" title="Lock website">&#128274; Lock</button>
+  </div>
+</nav>
+
+<!-- HOME -->
+<section class="page" id="page-home">
+ <div class="hero-band">
+  <div class="hero-grid">
+    <div class="hero-copy reveal">
+      <div class="hero-eyebrow">CLASS 6–10 · SCIENCE & MATHS</div>
+      <h1>Learning that makes sense, not just something to memorize.</h1>
+      <p>At Vidya Tuition Centre, every chapter comes with video lessons and downloadable notes — learn at your own pace, from anywhere.</p>
+      <div class="hero-cta">
+        <button class="btn btn-primary" onclick="goTo('admission')">Book a free demo class</button>
+        <button class="btn btn-ghost" onclick="goTo('courses')">Explore courses</button>
+      </div>
+      <div class="hero-rating" style="margin-top:18px;">
+        <span class="stars">★★★★★</span> <b>4.8/5</b> · trusted by 1200+ students
+      </div>
+      <div class="exam-pills">
+        <span class="exam-pill">SEBA</span><span class="exam-pill">CBSE</span>
+      </div>
+    </div>
+    <div class="hero-visual reveal">
+      <div class="hero-blob"></div>
+      <div class="illustration-card">
+        <svg viewBox="0 0 420 320" xmlns="http://www.w3.org/2000/svg" class="il-svg">
+          <defs>
+            <linearGradient id="wallGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" class="il-grad-top"/>
+              <stop offset="1" class="il-grad-bottom"/>
+            </linearGradient>
+          </defs>
+          <rect width="420" height="320" rx="20" fill="url(#wallGrad)"/>
+          <rect x="40" y="26" width="340" height="150" rx="10" fill="rgba(255,255,255,.07)" stroke="rgba(255,255,255,.16)" stroke-width="2"/>
+          <text x="60" y="68" font-family="Bitter,serif" font-size="26" class="il-chalk-accent">E = mc²</text>
+                                                                                                                                                           
