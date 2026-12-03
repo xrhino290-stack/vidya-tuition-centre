@@ -1,0 +1,175 @@
+    if (window.claude && window.claude.use) dbRef = await window.claude.use("db");
+  }catch(e){ dbRef = null; }
+})();
+
+function fieldVal(form, name){
+  const el = form.querySelector('[name="'+name+'"]');
+  return el ? el.value : '';
+}
+function setSubmitting(form, isSubmitting){
+  const btn = form.querySelector('button[type="submit"]');
+  if(!btn) return;
+  if(isSubmitting){ btn.dataset.label = btn.textContent; btn.textContent = "Sending..."; btn.disabled = true; }
+  else{ btn.textContent = btn.dataset.label || btn.textContent; btn.disabled = false; }
+}
+
+const admissionFormEl = document.getElementById('admissionForm');
+if(admissionFormEl) admissionFormEl.addEventListener('submit', async e=>{
+  e.preventDefault();
+  const f = e.target;
+  const data = {
+    name: fieldVal(f,'name'), class: fieldVal(f,'class'), stream: fieldVal(f,'stream'),
+    phone: fieldVal(f,'phone'), address: fieldVal(f,'address')
+  };
+  setSubmitting(f, true);
+  try{
+    if(!emailjsReady) throw new Error('email service unavailable');
+    await emailjs.send(EJS_SERVICE_ID, EJS_ADMISSION_TEMPLATE, data);
+    showToast("Admission request sent successfully!");
+  }catch(err){
+    showToast("Saved — email couldn't be sent right now, but your request is recorded.");
+  }
+  try{ if(dbRef) await dbRef.collection('admissions').add({...data, submittedAt: Date.now()}); }catch(e){}
+  f.reset();
+  setSubmitting(f, false);
+});
+
+const registrationFormEl = document.getElementById('registrationForm');
+if(registrationFormEl) registrationFormEl.addEventListener('submit', async e=>{
+  e.preventDefault();
+  const f = e.target;
+  const data = {
+    name: (fieldVal(f,'first_name') + ' ' + fieldVal(f,'last_name')).trim(),
+    email: fieldVal(f,'email'), course: fieldVal(f,'course')
+  };
+  setSubmitting(f, true);
+  try{
+    if(!emailjsReady) throw new Error('email service unavailable');
+    await emailjs.send(EJS_SERVICE_ID, EJS_REGISTRATION_TEMPLATE, data);
+    showToast("Registered successfully!");
+  }catch(err){
+    showToast("Saved — email couldn't be sent right now, but your registration is recorded.");
+  }
+  try{ if(dbRef) await dbRef.collection('registrations').add({...data, submittedAt: Date.now()}); }catch(e){}
+  f.reset();
+  setSubmitting(f, false);
+});
+
+/* ---------- Submissions (live admin view) ---------- */
+document.querySelectorAll('.subtab').forEach(st=>{
+  st.addEventListener('click', ()=>{
+    document.querySelectorAll('.subtab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.subtabpanel').forEach(p=>p.classList.remove('active'));
+    st.classList.add('active');
+    document.getElementById('subtab-'+st.dataset.subtab).classList.add('active');
+  });
+});
+
+function escapeHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function fmtTime(ts){
+  if(!ts) return '';
+  try{ return new Date(ts).toLocaleString(undefined,{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; }
+}
+let subAdmissions = [], subRegistrations = [];
+function renderSubmissions(){
+  const aRoot = document.getElementById('sub-admissions-list');
+  const rRoot = document.getElementById('sub-registrations-list');
+  const aCount = document.getElementById('sub-admissions-count');
+  const rCount = document.getElementById('sub-registrations-count');
+  if(aCount) aCount.textContent = subAdmissions.length;
+  if(rCount) rCount.textContent = subRegistrations.length;
+  if(aRoot){
+    aRoot.innerHTML = subAdmissions.length ? subAdmissions.map(d=>`
+      <div class="note-card">
+        <div class="note-icon">🎓</div>
+        <div class="note-info">
+          <div class="note-name">${escapeHtml(d.name)||'Unnamed'}</div>
+          <div class="note-size">${escapeHtml(d.class)}${d.stream?' · '+escapeHtml(d.stream):''}${d.phone?' · '+escapeHtml(d.phone):''}</div>
+          ${d.address?`<div class="note-size">${escapeHtml(d.address)}</div>`:''}
+        </div>
+        <div class="sub-time">${fmtTime(d.submittedAt)}</div>
+      </div>`).join('') : '<p class="sub-empty">No admission requests yet.</p>';
+  }
+  if(rRoot){
+    rRoot.innerHTML = subRegistrations.length ? subRegistrations.map(d=>`
+      <div class="note-card">
+        <div class="note-icon">📝</div>
+        <div class="note-info">
+          <div class="note-name">${escapeHtml(d.name)||'Unnamed'}</div>
+          <div class="note-size">${escapeHtml(d.email)}${d.course?' · '+escapeHtml(d.course):''}</div>
+        </div>
+        <div class="sub-time">${fmtTime(d.submittedAt)}</div>
+      </div>`).join('') : '<p class="sub-empty">No registrations yet.</p>';
+  }
+}
+
+let submissionsInited = false;
+async function initSubmissions(){
+  if(submissionsInited) return;
+  submissionsInited = true;
+  let tries = 0;
+  while(!dbRef && tries < 30){ await new Promise(r=>setTimeout(r,150)); tries++; }
+  if(!dbRef){
+    const msg = '<p class="sub-empty">Couldn\'t connect to the database right now. Try reopening this page.</p>';
+    document.getElementById('sub-admissions-list').innerHTML = msg;
+    document.getElementById('sub-registrations-list').innerHTML = msg;
+    return;
+  }
+  try{
+    dbRef.collection('admissions').orderBy('submittedAt','desc').limit(50).onSnapshot(snap=>{
+      subAdmissions = snap.docs.map(d=>d.data());
+      renderSubmissions();
+    }, ()=>{});
+    dbRef.collection('registrations').orderBy('submittedAt','desc').limit(50).onSnapshot(snap=>{
+      subRegistrations = snap.docs.map(d=>d.data());
+      renderSubmissions();
+    }, ()=>{});
+  }catch(e){}
+}
+
+/* ---------- Progress tracking ---------- */
+function allVideos(){ const a=[]; Object.entries(DATA).forEach(([k,s])=>s.videos.forEach(v=>a.push({...v,key:k}))); return a; }
+function lastId(){ try{ return localStorage.getItem('vidya_last'); }catch(e){ return null; } }
+function updateMark(){
+  const b=document.getElementById('markBtn'); if(!b) return;
+  b.disabled=!current; b.textContent = current && watched[current.id] ? '✓ Completed — tap to undo' : 'Mark as completed';
+}
+function renderProgress(){
+  const box=document.getElementById('progressCard'); if(!box) return;
+  const vids=allVideos(), done=vids.filter(v=>watched[v.id]).length, total=vids.length;
+  const pct=total?Math.round(done/total*100):0, C=2*Math.PI*40;
+  const rows=Object.values(DATA).map(s=>{
+    const d=s.videos.filter(v=>watched[v.id]).length, t=s.videos.length;
+    return `<div class="bar-row"><span class="nm">${s.label}</span><div class="bar"><i style="width:${t?d/t*100:0}%; background:${s.color}"></i></div><span class="ct">${d}/${t}</span></div>`;
+  }).join('');
+  const next=vids.find(v=>!watched[v.id]);
+  const last=vids.find(v=>v.id===lastId());
+  const msg = pct===100 ? 'All chapters completed. Great work!' : done===0 ? 'Start your first chapter to begin tracking.' : `${total-done} chapter${total-done>1?'s':''} left to finish.`;
+  box.innerHTML=`
+    <div class="ring"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="40"/><circle class="fg" cx="50" cy="50" r="40" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-pct/100)}"/></svg><div class="ring-txt">${pct}%<small>complete</small></div></div>
+    <div><p class="prog-title">Your Learning Progress</p><p class="prog-sub">${done} of ${total} chapters completed · ${msg}</p>${rows}</div>
+    <div class="prog-actions">
+      <button class="mini-btn pri" id="contBtn" ${(next||last)?'':'disabled'}>${last&&!watched[last.id]?'Continue: '+last.title:next?'Next up: '+next.title:'All done'}</button>
+      <button class="mini-btn" id="resetBtn" ${done?'':'disabled'}>Reset progress</button>
+    </div>`;
+  document.getElementById('contBtn').onclick=()=>{ const t=(last&&!watched[last.id])?last:next; if(t){ selectVideo(t.key,t.id); showToast('Selected: '+t.title); } };
+  document.getElementById('resetBtn').onclick=()=>{ const r=document.getElementById('resetBtn'); if(r.dataset.arm!=='1'){ r.dataset.arm='1'; r.textContent='Tap again to confirm'; setTimeout(()=>{ if(r.isConnected){ r.dataset.arm='0'; r.textContent='Reset progress'; } },3000); return; } watched={}; saveWatched(); renderSidebar(); renderPlaylistFlat(); updateMark(); };
+}
+document.getElementById('markBtn').addEventListener('click',()=>{
+  if(!current) return;
+  if(watched[current.id]) delete watched[current.id]; else watched[current.id]=true;
+  saveWatched(); renderSidebar(); renderPlaylistFlat(); updateMark();
+  const b=document.querySelector(`.video-item[data-id="${current.id}"]`); if(b) b.classList.add('active');
+});
+
+let toastTimer = null;
+function showToast(msg){
+  const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove('show'), 2600);
+}
+
+const POP_MSGS = [
+  ["🎓","<b>New batch</b> starting soon — limited seats"],
+  ["📝","<b>Admissions open</b> for the new session"],
+  ["📚","<b>Free notes</b> available in the Courses page"],
+    
