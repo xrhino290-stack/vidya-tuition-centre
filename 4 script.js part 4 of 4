@@ -1,0 +1,68 @@
+  ["🎬","<b>Video lectures</b> added for every subject"],
+  ["🏆","<b>Regular tests</b> to track your progress"],
+  ["👨‍🏫","<b>Doubt-clearing</b> sessions every week"]
+];
+let popIdx = 0, popTimer = null;
+function showPop(){
+  const el = document.getElementById('pop');
+  const m = POP_MSGS[popIdx % POP_MSGS.length]; popIdx++;
+  document.getElementById('popIco').textContent = m[0];
+  document.getElementById('popTxt').innerHTML = m[1];
+  el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'), 4200);
+  popTimer = setTimeout(showPop, 9000 + Math.random()*4000);
+}
+setTimeout(showPop, 1000 + Math.random()*2000);
+
+/* ---------- Lock screen logic ---------- */
+(function(){
+  var C=LOCK_CFG, root=document.documentElement;
+  var $=function(i){return document.getElementById(i);};
+  var pass=$('lkPass'), btn=$('lkBtn'), msg=$('lkMsg'), card=$('lkCard'), eye=$('lkEye');
+  var logo=document.querySelector('.brand-mark svg'); if(logo) $('lkLogo').appendChild(logo.cloneNode(true));
+  function cyrb53(str){var h1=0xdeadbeef,h2=0x41c6ce57;for(var i=0,ch;i<str.length;i++){ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677);}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return (4294967296*(2097151&h2)+(h1>>>0)).toString(16);}
+  async function check(v){
+    var t=C.salt+v.trim().toLowerCase();
+    if(window.crypto&&crypto.subtle&&window.TextEncoder){
+      try{ var b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)); var h=Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,'0');}).join(''); return h===C.sha; }catch(e){}
+    }
+    return cyrb53(t)===C.fb;
+  }
+  var tries=0, coolTimer=null;
+  function setMsg(t){ msg.textContent=t||''; }
+  function cooldown(){
+    var left=C.coolSec; pass.disabled=true; btn.disabled=true;
+    clearInterval(coolTimer);
+    (function tick(){ setMsg('Too many wrong attempts. Try again in '+left+'s.'); if(left--<=0){ clearInterval(coolTimer); pass.disabled=false; btn.disabled=false; tries=0; setMsg(''); pass.focus(); } })();
+    coolTimer=setInterval(function(){ setMsg('Too many wrong attempts. Try again in '+left+'s.'); if(left--<=0){ clearInterval(coolTimer); pass.disabled=false; btn.disabled=false; tries=0; setMsg(''); pass.focus(); } },1000);
+  }
+  function unlock(remember){
+    try{ sessionStorage.setItem(C.key,'1'); }catch(e){}
+    if(remember){ try{ localStorage.setItem(C.key,JSON.stringify({until:Date.now()+C.days*864e5})); }catch(e){} }
+    root.classList.remove('locked'); pass.value=''; setMsg('');
+    window.scrollTo(0,0);
+    if(typeof showToast==='function') showToast('Welcome to Vidya Tuition Centre');
+  }
+  async function submit(){
+    if(btn.disabled) return;
+    if(!pass.value.trim()){ setMsg('Please enter the password.'); pass.focus(); return; }
+    btn.disabled=true; btn.textContent='Checking...';
+    var ok=await check(pass.value);
+    btn.textContent='Unlock website';
+    if(ok){ btn.disabled=false; unlock($('lkRemember').checked); return; }
+    tries++; btn.disabled=false; pass.select();
+    card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+    if(tries>=C.maxTries){ cooldown(); } else { setMsg('Wrong password. '+(C.maxTries-tries)+' attempt'+(C.maxTries-tries===1?'':'s')+' left.'); }
+  }
+  btn.addEventListener('click',submit);
+  pass.addEventListener('keydown',function(e){ if(e.key==='Enter') submit(); });
+  pass.addEventListener('input',function(){ if(!pass.disabled) setMsg(''); });
+  eye.addEventListener('click',function(){ var show=pass.type==='password'; pass.type=show?'text':'password'; eye.setAttribute('aria-label',show?'Hide password':'Show password'); eye.innerHTML=show?'&#128584;':'&#128065;'; pass.focus(); });
+  $('navLock').addEventListener('click',function(){
+    if(C.enabled===false){ fetch('/api/logout',{method:'POST'}).finally(function(){ location.reload(); }); return; }
+    try{ localStorage.removeItem(C.key); }catch(e){} try{ sessionStorage.removeItem(C.key); }catch(e){}
+    root.classList.add('locked'); goTo('home'); setTimeout(function(){ pass.focus(); },50);
+  });
+  if(root.classList.contains('locked')) setTimeout(function(){ pass.focus(); },100);
+})();
+           
