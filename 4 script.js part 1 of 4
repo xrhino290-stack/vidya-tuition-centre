@@ -1,0 +1,140 @@
+/* Lock config. To change the password: run the helper shown in the chat and replace both hashes. */
+var LOCK_CFG={enabled:false,salt:'vidya-tc::',sha:'050884ee7b2340c48500652cead63dc3cbe64990710861432f24b2bbb4a7bc10',fb:'1e7e9b6d1acc1c',days:7,maxTries:5,coolSec:30,key:'vidya_unlock_v1'};
+(function(){
+  if(LOCK_CFG.enabled===false){ document.documentElement.classList.remove('locked'); return; }
+  function stored(){ try{ var a=JSON.parse(localStorage.getItem(LOCK_CFG.key)||'null'); if(a&&a.until>Date.now()) return true; }catch(e){} try{ return sessionStorage.getItem(LOCK_CFG.key)==='1'; }catch(e){} return false; }
+  if(stored()) document.documentElement.classList.remove('locked');
+})();
+
+/* ---------- Page routing ---------- */
+const pages = ['home','courses','admission','registration','policy','submissions'];
+function goTo(name){
+  pages.forEach(p => document.getElementById('page-'+p).classList.toggle('active', p===name));
+  document.querySelectorAll('.nav-link').forEach(l => l.classList.toggle('active', l.dataset.page===name));
+  document.getElementById('navLinks').classList.remove('open');
+  window.scrollTo({top:0, behavior:'auto'});
+  if(name==='home') setTimeout(runReveal, 30);
+  if(name==='submissions') initSubmissions();
+}
+document.querySelectorAll('.nav-link').forEach(l => l.addEventListener('click', () => goTo(l.dataset.page)));
+document.getElementById('menuBtn').addEventListener('click', () => document.getElementById('navLinks').classList.toggle('open'));
+goTo('home');
+
+/* ---------- Scroll reveal ---------- */
+function runReveal(){
+  const els = document.querySelectorAll('.reveal:not(.in)');
+  if(!('IntersectionObserver' in window)){ els.forEach(e=>e.classList.add('in')); return; }
+  const io = new IntersectionObserver((entries)=>{
+    entries.forEach(en => { if(en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); } });
+  }, {threshold:0.15});
+  els.forEach(e => io.observe(e));
+}
+runReveal();
+
+/* ---------- Nav glass on scroll ---------- */
+window.addEventListener('scroll', () => {
+  document.getElementById('navbar').style.background = window.scrollY > 10 ? 'var(--glass)' : 'var(--glass)';
+});
+
+/* ---------- Courses data: Board > Class > Subject > Chapters ----------
+   HOW TO ADD CONTENT: put chapters inside CATALOG[board][class][subject].
+   chapter = { n:1, title:"...", video:"YouTube link or ID", notes:"Drive/PDF link", dur:"18:20",
+               mcq:[ {q:"Question", o:["A","B","C","D"], a:0 (index of right option), e:"Explanation"} ] } */
+const SUBJECTS = [
+  ["science","Science","#4F86C6"],["maths","Mathematics","#6FA36C"],["bengali","Bengali","#B5651D"],
+  ["english","English","#8E6BBF"],["hindi","Hindi","#D9822B"],["automobile","Automobile","#5C6B78"],
+  ["electronics","Electronics","#C6704F"],["social","Social Science","#3E9C9C"]
+];
+const TEST_CFG = { questions:10, minutes:15, negative:0, passPct:40 }; // change when friend confirms
+const CATALOG = {};
+["SEBA","CBSE"].forEach(b=>{ CATALOG[b]={}; ["6","7","8","9","10"].forEach(c=>{ CATALOG[b][c]={}; SUBJECTS.forEach(([k])=>CATALOG[b][c][k]=[]); }); });
+// ---- Sample chapter (replace with real content) ----
+CATALOG.SEBA["10"].science=[
+  {n:1,title:"Chemical Reactions and Equations (sample)",video:"",notes:"",dur:"--:--",mcq:[
+    {q:"Which of these is a chemical change?",o:["Melting of ice","Rusting of iron","Boiling of water","Dissolving sugar"],a:1,e:"Rusting forms a new substance, iron oxide."},
+    {q:"In a balanced chemical equation, the number of atoms of each element is:",o:["Greater on the left","Greater on the right","Equal on both sides","Zero"],a:2,e:"Mass is conserved, so atoms are equal on both sides."},
+    {q:"Which gas is released when zinc reacts with dilute sulphuric acid?",o:["Oxygen","Carbon dioxide","Hydrogen","Nitrogen"],a:2,e:"Zinc displaces hydrogen from the acid."}
+  ],free:true},
+  {n:2,title:"Acids, Bases and Salts (sample)",video:"",notes:"",dur:"--:--",mcq:[
+    {q:"The pH of a neutral solution at 25°C is:",o:["0","7","14","1"],a:1,e:"Pure water is neutral with pH 7."},
+    {q:"Which of these turns blue litmus red?",o:["Base","Salt","Acid","Water"],a:2,e:"Acids turn blue litmus red."}
+  ]}
+];
+
+/* ---------- Paid access (Rs 149 / year) : fill these when the friend gives details ----------
+   free:true on a chapter = free demo. Everything else is locked until access.
+   NOTE: this is the front-end structure only. Real protection (login + payment check on a server) comes with the Netlify move. */
+const PAY_CFG = { price:149, validityDays:365, upi:"", qr:"", phone:"", codes:["DEMO49"] }; // remove DEMO49 before going live
+function hasAccess(){ try{ const a=JSON.parse(localStorage.getItem('vidya_access')||'null'); return !!(a && a.until>Date.now()); }catch(e){ return false; } }
+function esc2(t){ return escapeHtml(t); }
+let LOCKED={};
+function isLocked(id){ return !!LOCKED[id] && !hasAccess(); }
+function paywallHTML(){
+  const c=PAY_CFG;
+  return `<div class="mcq-box"><div class="mcq-q">🔒 Unlock all chapters for ₹${c.price}</div>
+  <p class="mcq-exp">Videos, notes and mock tests for ${c.validityDays} days. Free demo chapters stay open.</p>
+  <div class="pay-row"><b>UPI ID:</b> ${c.upi?esc2(c.upi):'will be added soon'}</div>
+  ${c.qr?`<img class="pay-qr" src="${esc2(c.qr)}" alt="UPI QR code">`:''}
+  <div class="pay-row"><b>Phone:</b> ${c.phone?esc2(c.phone):'will be added soon'}</div>
+  <div class="mcq-nav"><button class="mini-btn pri" data-pay="wa">I have paid — send proof on WhatsApp</button></div>
+  <p class="mcq-exp" style="margin-top:14px">Already have an access code?</p>
+  <div class="mcq-nav"><input class="code-in" placeholder="Enter access code"><button class="mini-btn" data-pay="code">Unlock</button></div></div>`;
+}
+function bindPaywall(root){
+  root.querySelectorAll('[data-pay]').forEach(b=>b.onclick=()=>{
+    if(b.dataset.pay==='wa'){
+      const d=String(PAY_CFG.phone||'').replace(/\D/g,'');
+      if(!d){ showToast('Payment details will be added soon'); return; }
+      const msg='Hello, I have paid ₹'+PAY_CFG.price+' for Vidya Tuition Centre. Name: ';
+      window.open('https://wa.me/'+(d.length===10?'91'+d:d)+'?text='+encodeURIComponent(msg),'_blank');
+    } else {
+      const v=(root.querySelector('.code-in').value||'').trim().toUpperCase();
+      if(PAY_CFG.codes.map(x=>x.toUpperCase()).includes(v)){
+        try{ localStorage.setItem('vidya_access',JSON.stringify({until:Date.now()+PAY_CFG.validityDays*864e5})); }catch(e){}
+        showToast('Unlocked! Enjoy your lessons.');
+        renderSidebar(); if(current) selectVideo(current.key,current.id);
+      } else showToast('Invalid access code');
+    }
+  });
+}
+let board=null, cls=null, DATA={}, NOTES={}, MCQ={};
+try{ board=localStorage.getItem('vidya_board'); cls=localStorage.getItem('vidya_class'); }catch(e){}
+if(!CATALOG[board]) board='SEBA';
+if(!CATALOG[board][cls]) cls='10';
+function ytId(v){ if(!v) return ''; const m=String(v).match(/(?:youtu\.be\/|v=|embed\/)([\w-]{11})/); return m?m[1]:(/^[\w-]{11}$/.test(v)?v:''); }
+function buildData(){
+  DATA={}; NOTES={}; MCQ={}; LOCKED={};
+  SUBJECTS.forEach(([k,label,color])=>{
+    const chs=CATALOG[board][cls][k]||[];
+    DATA[k]={label,color,videos:chs.map(c=>{
+      const id=[board,cls,k,c.n].join('-');
+      NOTES[id]=c.notes||''; MCQ[id]=c.mcq||[]; LOCKED[id]=!c.free;
+      return {id,title:'Ch '+c.n+': '+c.title,dur:c.dur||'',yt:ytId(c.video)};
+    })};
+  });
+}
+let watched = {};
+try{ watched = JSON.parse(localStorage.getItem('vidya_watched')||'{}'); }catch(e){ watched={}; }
+function saveWatched(){ try{ localStorage.setItem('vidya_watched', JSON.stringify(watched)); }catch(e){} }
+let current = null;
+
+function renderSidebar(){
+  const root = document.getElementById('subjectSidebar');
+  root.innerHTML = '';
+  Object.entries(DATA).forEach(([key,subj],si)=>{
+    const div = document.createElement('div');
+    div.className = 'subject' + (subj.videos.length&&!root.querySelector('.open')?' open':'');
+    div.innerHTML = `
+      <div class="subject-head" data-key="${key}">
+        <div class="subject-left"><span class="subject-dot" style="background:${subj.color}"></span>${subj.label}<span class="sub-count">${subj.videos.filter(v=>watched[v.id]).length}/${subj.videos.length}</span></div>
+        <span class="chev">▸</span>
+      </div>
+      <div class="chapters">
+        ${subj.videos.length?subj.videos.map(v=>`
+          <div class="video-item${watched[v.id]?' watched':''}" data-key="${key}" data-id="${v.id}">
+            <span class="status">${watched[v.id]?'✓':(isLocked(v.id)?'🔒':'')}</span><span>${v.title}</span><span class="dur">${v.dur}</span>
+          </div>`).join(''):'<div class="empty-note">Chapters coming soon</div>'}
+      </div>`;
+    root.appendChild(div);
+  });
+  root.querySelectorAll('.subject-head').forEach(h=>h.addEventListener('click',()=>h.parentElement.classList.toggle('open')));
