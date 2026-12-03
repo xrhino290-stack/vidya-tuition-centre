@@ -1,0 +1,134 @@
+  root.querySelectorAll('.video-item').forEach(el=>el.addEventListener('click',()=>selectVideo(el.dataset.key, el.dataset.id)));
+  if(current){ const el=root.querySelector(`.video-item[data-id="${current.id}"]`); if(el) el.classList.add('active'); }
+  renderProgress();
+}
+function renderPlaylistFlat(){
+  const root = document.getElementById('tab-playlist');
+  root.innerHTML = '';
+  let any=false;
+  Object.entries(DATA).forEach(([key,subj])=>{
+    subj.videos.forEach(v=>{
+      any=true;
+      const row = document.createElement('div');
+      row.className = 'note-card'; row.style.cursor='pointer';
+      row.innerHTML = `
+        <div class="note-icon" style="background:${subj.color}22; color:${subj.color}">${watched[v.id]?'✓':'▶'}</div>
+        <div class="note-info"><div class="note-name">${v.title}</div><div class="note-size">${subj.label}${v.dur?' · '+v.dur:''}</div></div>`;
+      row.addEventListener('click',()=>selectVideo(key,v.id));
+      root.appendChild(row);
+    });
+  });
+  if(!any) root.innerHTML='<div class="empty-note">Chapters for this class will be added soon.</div>';
+}
+function renderNotes(){
+  const root = document.getElementById('tab-notes');
+  if(!current){ root.innerHTML='<div class="empty-note">Select a chapter to see its notes.</div>'; return; }
+  if(isLocked(current.id)){ root.innerHTML=paywallHTML(); bindPaywall(root); return; }
+  const url=NOTES[current.id], title=document.getElementById('videoTitle').textContent;
+  root.innerHTML = `<div class="note-card"><div class="note-icon">PDF</div>
+    <div class="note-info"><div class="note-name">${escapeHtml(title)} — Notes</div><div class="note-size">${url?'PDF notes':'Notes will be uploaded soon'}</div></div>
+    ${url?`<a class="dl-btn" href="${escapeHtml(url)}" target="_blank" rel="noopener" style="text-decoration:none">Open</a>`:''}</div>`;
+}
+/* ---------- MCQ test engine ---------- */
+let T=null, tTimer=null;
+function stopTimer(){ if(tTimer){ clearInterval(tTimer); tTimer=null; } }
+function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function renderMcqStart(){
+  stopTimer(); T=null;
+  const root=document.getElementById('tab-mcq');
+  if(!current){ root.innerHTML='<div class="empty-note">Select a chapter to take its mock test.</div>'; return; }
+  if(isLocked(current.id)){ root.innerHTML=paywallHTML(); bindPaywall(root); return; }
+  const bank=MCQ[current.id]||[];
+  if(!bank.length){ root.innerHTML='<div class="empty-note">Mock test for this chapter will be added soon.</div>'; return; }
+  const n=Math.min(TEST_CFG.questions,bank.length);
+  root.innerHTML=`<div class="mcq-box"><div class="mcq-q">Chapter mock test</div>
+    <p class="mcq-exp">${n} questions · ${TEST_CFG.minutes} minutes${TEST_CFG.negative?' · negative marking '+TEST_CFG.negative:''} · pass mark ${TEST_CFG.passPct}%</p>
+    <button class="mini-btn pri" id="startTest">Start test</button></div>`;
+  document.getElementById('startTest').onclick=()=>{
+    T={qs:shuffle(bank).slice(0,n),i:0,ans:[],left:TEST_CFG.minutes*60,done:false};
+    tTimer=setInterval(()=>{ T.left--; if(T.left<=0){ finishTest(); } else updTimer(); },1000);
+    renderQ();
+  };
+}
+function updTimer(){ const e=document.getElementById('tLeft'); if(e&&T){ const m=Math.floor(T.left/60),s=T.left%60; e.textContent=m+':'+String(s).padStart(2,'0'); } }
+function renderQ(){
+  const root=document.getElementById('tab-mcq'), q=T.qs[T.i], last=T.i===T.qs.length-1;
+  root.innerHTML=`<div class="mcq-box"><div class="mcq-top"><span>Question ${T.i+1} of ${T.qs.length}</span><span>⏱ <b id="tLeft"></b></span></div>
+    <div class="mcq-q">${escapeHtml(q.q)}</div>
+    ${q.o.map((o,k)=>`<button class="mcq-opt${T.ans[T.i]===k?' sel':''}" data-k="${k}"><b>${'ABCD'[k]}.</b><span>${escapeHtml(o)}</span></button>`).join('')}
+    <div class="mcq-nav"><button class="mini-btn" id="qPrev" ${T.i?'':'disabled'}>Previous</button>
+    ${last?'<button class="mini-btn pri" id="qFin">Submit test</button>':'<button class="mini-btn pri" id="qNext">Next</button>'}</div></div>`;
+  updTimer();
+  root.querySelectorAll('.mcq-opt').forEach(b=>b.onclick=()=>{ T.ans[T.i]=+b.dataset.k; renderQ(); });
+  document.getElementById('qPrev').onclick=()=>{ T.i--; renderQ(); };
+  const nx=document.getElementById('qNext'); if(nx) nx.onclick=()=>{ T.i++; renderQ(); };
+  const fn=document.getElementById('qFin'); if(fn) fn.onclick=finishTest;
+}
+function finishTest(){
+  if(!T||T.done) return; T.done=true; stopTimer();
+  let right=0,wrong=0;
+  T.qs.forEach((q,i)=>{ if(T.ans[i]===undefined) return; T.ans[i]===q.a?right++:wrong++; });
+  const score=right-wrong*TEST_CFG.negative, pct=Math.max(0,Math.round(score/T.qs.length*100)), pass=pct>=TEST_CFG.passPct;
+  const root=document.getElementById('tab-mcq');
+  root.innerHTML=`<div class="mcq-box"><div class="mcq-score">${pct}%</div>
+    <p class="mcq-exp"><b>${pass?'Passed':'Not passed yet'}</b> · ${right} correct, ${wrong} wrong, ${T.qs.length-right-wrong} skipped</p>
+    ${T.qs.map((q,i)=>`<div class="mcq-q">${i+1}. ${escapeHtml(q.q)}</div>
+      ${q.o.map((o,k)=>`<div class="mcq-opt ${k===q.a?'ok':(T.ans[i]===k?'bad':'')}"><b>${'ABCD'[k]}.</b><span>${escapeHtml(o)}</span></div>`).join('')}
+      ${q.e?`<div class="mcq-exp">${escapeHtml(q.e)}</div>`:''}`).join('')}
+    <button class="mini-btn pri" id="retry">Try again</button></div>`;
+  document.getElementById('retry').onclick=renderMcqStart;
+}
+function selectVideo(key,id){
+  const subj = DATA[key]; const v = subj.videos.find(x=>x.id===id); if(!v) return;
+  current = {key,id};
+  document.getElementById('videoTitle').textContent = v.title;
+  document.getElementById('videoMeta').textContent = board+' · Class '+cls+' · '+subj.label+(v.dur&&v.dur!=='--:--'?' · '+v.dur:'');
+  document.getElementById('capTitle').textContent = v.title;
+  const box=document.getElementById('playerBox'), old=box.querySelector('iframe'); if(old) old.remove();
+  box.querySelectorAll('.lock-over').forEach(e=>e.remove());
+  if(isLocked(id)){ const o=document.createElement('div'); o.className='lock-over'; o.innerHTML='<div style="font-size:30px">🔒</div><div>This chapter is locked. Unlock all chapters for ₹'+PAY_CFG.price+'</div>'; const ub=document.createElement('button'); ub.className='mini-btn pri'; ub.textContent='How to unlock'; ub.onclick=()=>document.querySelector('.tab[data-tab="notes"]').click(); o.appendChild(ub); box.appendChild(o); }
+  else if(v.yt){ const f=document.createElement('iframe'); f.src='https://www.youtube-nocookie.com/embed/'+v.yt+'?rel=0'; f.title=v.title; f.allow='accelerometer; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen=true; box.appendChild(f); }
+  document.querySelectorAll('.video-item').forEach(el=>el.classList.toggle('active', el.dataset.id===id));
+  try{ localStorage.setItem('vidya_last', id); }catch(e){}
+  updateMark(); renderProgress(); renderNotes(); renderMcqStart();
+}
+document.getElementById('playBtn').addEventListener('click',()=>{
+  if(!current){ showToast("Select a chapter from the list first"); return; }
+  showToast("Video will play here once the YouTube link is added for this chapter");
+});
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.tabpanel').forEach(p=>p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('tab-'+tab.dataset.tab).classList.add('active');
+  });
+});
+function loadCourses(){
+  buildData(); current=null; stopTimer();
+  const pb=document.getElementById('playerBox'), f=pb.querySelector('iframe'); if(f) f.remove(); pb.querySelectorAll('.lock-over').forEach(e=>e.remove());
+  document.getElementById('videoTitle').textContent='Select a chapter'; document.getElementById('videoMeta').textContent=board+' · Class '+cls;
+  document.getElementById('capTitle').textContent='—';
+  renderSidebar(); renderPlaylistFlat(); renderNotes(); renderMcqStart(); updateMark();
+  const first=allVideos()[0]; if(first) selectVideo(first.key,first.id);
+}
+const bSel=document.getElementById('boardSel'), cSel=document.getElementById('classSel');
+bSel.innerHTML=Object.keys(CATALOG).map(b=>`<option>${b}</option>`).join('');
+cSel.innerHTML=['6','7','8','9','10'].map(c=>`<option value="${c}">Class ${c}</option>`).join('');
+bSel.value=board; cSel.value=cls;
+function onSel(){ board=bSel.value; cls=cSel.value; try{ localStorage.setItem('vidya_board',board); localStorage.setItem('vidya_class',cls); }catch(e){} loadCourses(); }
+bSel.onchange=onSel; cSel.onchange=onSel;
+loadCourses();
+
+/* ---------- EmailJS + Database (real submission) ---------- */
+let emailjsReady = false;
+try{
+  if (typeof emailjs !== "undefined"){
+    emailjs.init({ publicKey: EJS_PUBLIC_KEY });
+    emailjsReady = true;
+  }
+}catch(e){ emailjsReady = false; }
+
+let dbRef = null;
+(async () => {
+  try{
